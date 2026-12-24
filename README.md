@@ -27,7 +27,7 @@ experimental:
   plugins:
     request-id-uuidv7:
       moduleName: github.com/skaylink/traefik-plugin-request-id-uuidv7
-      version: v0.1.0 # use the release tag you want to deploy
+      version: v0.2.1
 ```
 
 ### Dynamic configuration
