@@ -26,7 +26,7 @@ Declare the plugin in the Traefik static configuration:
 experimental:
   plugins:
     request-id-uuidv7:
-      moduleName: github.com/METADEVS-GMBH/traefik-plugin-request-id-uuidv7
+      moduleName: github.com/skaylink/traefik-plugin-request-id-uuidv7
       version: v0.1.0 # use the release tag you want to deploy
 ```
 
@@ -91,13 +91,13 @@ This only affects HTTP/1.1. HTTP/2 and HTTP/3 always send header names in lowerc
 
 ## Local mode
 
-To test changes without publishing a release, load the plugin from a local directory. Place the source at `./plugins-local/src/github.com/METADEVS-GMBH/traefik-plugin-request-id-uuidv7` relative to Traefik's working directory, then use:
+To test changes without publishing a release, load the plugin from a local directory. Place the source at `./plugins-local/src/github.com/skaylink/traefik-plugin-request-id-uuidv7` relative to Traefik's working directory, then use:
 
 ```yaml
 experimental:
   localPlugins:
     request-id-uuidv7:
-      moduleName: github.com/METADEVS-GMBH/traefik-plugin-request-id-uuidv7
+      moduleName: github.com/skaylink/traefik-plugin-request-id-uuidv7
 ```
 
 The dynamic configuration is the same as above.
