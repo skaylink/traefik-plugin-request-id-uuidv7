@@ -1,270 +1,120 @@
-This repository includes an example plugin, `demo`, for you to use as a reference for developing your own plugins.
+# traefik-plugin-request-id-uuidv7
 
-[![Build Status](https://github.com/traefik/plugindemo/workflows/Main/badge.svg?branch=master)](https://github.com/traefik/plugindemo/actions)
+A [Traefik](https://traefik.io) middleware plugin that tags every HTTP request with a request ID in [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7) format.
 
-The existing plugins can be browsed into the [Plugin Catalog](https://plugins.traefik.io).
+For each request, the plugin:
 
-# Developing a Traefik plugin
+1. Generates a new UUIDv7 (time-ordered, so IDs sort by creation time).
+2. Sets it as a request header, so the backend service receives it.
+3. Sets the same value as a response header, so the client receives it.
 
-[Traefik](https://traefik.io) plugins are developed using the [Go language](https://golang.org).
+A request ID sent by the client is always replaced with a newly generated one. Clients can't choose or spoof the ID.
 
-A [Traefik](https://traefik.io) middleware plugin is just a [Go package](https://golang.org/ref/spec#Packages) that provides an `http.Handler` to perform specific processing of requests and responses.
+## Configuration
 
-Rather than being pre-compiled and linked, however, plugins are executed on the fly by [Yaegi](https://github.com/traefik/yaegi), an embedded Go interpreter.
+| Option               | Type   | Default        | Description                                                                                                  |
+|----------------------|--------|----------------|--------------------------------------------------------------------------------------------------------------|
+| `headerName`         | string | `X-Request-ID` | Name of the header that carries the request ID.                                                              |
+| `enabled`            | bool   | `true`         | Set to `false` to turn the middleware off without removing it from the router.                               |
+| `preserveHeaderCase` | bool   | `false`        | Send `headerName` exactly as written (for example `x-request-id`). See [Header name casing](#header-name-casing). |
 
-## Usage
+### Static configuration
 
-For a plugin to be active for a given Traefik instance, it must be declared in the static configuration.
-
-Plugins are parsed and loaded exclusively during startup, which allows Traefik to check the integrity of the code and catch errors early on.
-If an error occurs during loading, the plugin is disabled.
-
-For security reasons, it is not possible to start a new plugin or modify an existing one while Traefik is running.
-
-Once loaded, middleware plugins behave exactly like statically compiled middlewares.
-Their instantiation and behavior are driven by the dynamic configuration.
-
-Plugin dependencies must be [vendored](https://golang.org/ref/mod#vendoring) for each plugin.
-Vendored packages should be included in the plugin's GitHub repository. ([Go modules](https://blog.golang.org/using-go-modules) are not supported.)
-
-### Configuration
-
-For each plugin, the Traefik static configuration must define the module name (as is usual for Go packages).
-
-The following declaration (given here in YAML) defines a plugin:
+Declare the plugin in the Traefik static configuration:
 
 ```yaml
-# Static configuration
-
 experimental:
   plugins:
-    example:
-      moduleName: github.com/traefik/plugindemo
-      version: v0.2.1
+    request-id-uuidv7:
+      moduleName: github.com/METADEVS-GMBH/traefik-plugin-request-id-uuidv7
+      version: v0.1.0 # use the release tag you want to deploy
 ```
 
-Here is an example of a file provider dynamic configuration (given here in YAML), where the interesting part is the `http.middlewares` section:
+### Dynamic configuration
+
+Define the middleware and attach it to a router. File provider (YAML):
 
 ```yaml
-# Dynamic configuration
-
 http:
   routers:
     my-router:
-      rule: host(`demo.localhost`)
-      service: service-foo
+      rule: Host(`example.localhost`)
+      service: my-service
       entryPoints:
         - web
       middlewares:
-        - my-plugin
+        - request-id
 
   services:
-   service-foo:
+    my-service:
       loadBalancer:
         servers:
           - url: http://127.0.0.1:5000
-  
+
   middlewares:
-    my-plugin:
+    request-id:
       plugin:
-        example:
-          headers:
-            Foo: Bar
+        request-id-uuidv7:
+          headerName: X-Request-ID
 ```
 
-### Local Mode
-
-Traefik also offers a developer mode that can be used for temporary testing of plugins not hosted on GitHub.
-To use a plugin in local mode, the Traefik static configuration must define the module name (as is usual for Go packages) and a path to a [Go workspace](https://golang.org/doc/gopath_code.html#Workspaces), which can be the local GOPATH or any directory.
-
-The plugins must be placed in `./plugins-local` directory,
-which should be in the working directory of the process running the Traefik binary.
-The source code of the plugin should be organized as follows:
-
-```
-./plugins-local/
-    └── src
-        └── github.com
-            └── traefik
-                └── plugindemo
-                    ├── demo.go
-                    ├── demo_test.go
-                    ├── go.mod
-                    ├── LICENSE
-                    ├── Makefile
-                    └── readme.md
-```
+The same middleware with Kubernetes CRDs:
 
 ```yaml
-# Static configuration
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: request-id
+spec:
+  plugin:
+    request-id-uuidv7:
+      headerName: x-request-id
+      preserveHeaderCase: true
+```
 
+Or with Docker labels:
+
+```yaml
+labels:
+  - traefik.http.middlewares.request-id.plugin.request-id-uuidv7.headerName=x-request-id
+  - traefik.http.middlewares.request-id.plugin.request-id-uuidv7.preserveHeaderCase=true
+  - traefik.http.routers.my-router.middlewares=request-id
+```
+
+### Header name casing
+
+Go, and therefore Traefik, normalizes header names to their canonical form by default. `x-request-id` and `X-Request-ID` are both sent as `X-Request-Id`. HTTP header names are case-insensitive, so most systems accept this.
+
+If a backend or client compares header names case-sensitively, set `preserveHeaderCase: true`. The plugin then sends `headerName` exactly as configured. It also removes any existing header with the same name in a different case, so only one request ID header is forwarded.
+
+This only affects HTTP/1.1. HTTP/2 and HTTP/3 always send header names in lowercase.
+
+## Local mode
+
+To test changes without publishing a release, load the plugin from a local directory. Place the source at `./plugins-local/src/github.com/METADEVS-GMBH/traefik-plugin-request-id-uuidv7` relative to Traefik's working directory, then use:
+
+```yaml
 experimental:
   localPlugins:
-    example:
-      moduleName: github.com/traefik/plugindemo
+    request-id-uuidv7:
+      moduleName: github.com/METADEVS-GMBH/traefik-plugin-request-id-uuidv7
 ```
 
-(In the above example, the `plugindemo` plugin will be loaded from the path `./plugins-local/src/github.com/traefik/plugindemo`.)
+The dynamic configuration is the same as above.
 
-```yaml
-# Dynamic configuration
+## Development
 
-http:
-  routers:
-    my-router:
-      rule: host(`demo.localhost`)
-      service: service-foo
-      entryPoints:
-        - web
-      middlewares:
-        - my-plugin
+Requirements: Go, [golangci-lint](https://golangci-lint.run) v2, and [Yaegi](https://github.com/traefik/yaegi) (the Go interpreter Traefik uses to run plugins).
 
-  services:
-   service-foo:
-      loadBalancer:
-        servers:
-          - url: http://127.0.0.1:5000
-  
-  middlewares:
-    my-plugin:
-      plugin:
-        example:
-          headers:
-            Foo: Bar
+```sh
+make lint        # golangci-lint run
+make test        # go test -v -cover ./...
+make yaegi_test  # run the tests under Yaegi, as Traefik would
+make vendor      # go mod vendor
 ```
 
-## Defining a Plugin
+Traefik plugins can't download dependencies at runtime, so the `vendor/` directory must be committed. Run `make vendor` after changing dependencies.
 
-A plugin package must define the following exported Go objects:
+## License
 
-- A type `type Config struct { ... }`. The struct fields are arbitrary.
-- A function `func CreateConfig() *Config`.
-- A function `func New(ctx context.Context, next http.Handler, config *Config, name string) (http.Handler, error)`.
-
-```go
-// Package example a example plugin.
-package example
-
-import (
-	"context"
-	"net/http"
-)
-
-// Config the plugin configuration.
-type Config struct {
-	// ...
-}
-
-// CreateConfig creates the default plugin configuration.
-func CreateConfig() *Config {
-	return &Config{
-		// ...
-	}
-}
-
-// Example a plugin.
-type Example struct {
-	next     http.Handler
-	name     string
-	// ...
-}
-
-// New created a new plugin.
-func New(ctx context.Context, next http.Handler, config *Config, name string) (http.Handler, error) {
-	// ...
-	return &Example{
-		// ...
-	}, nil
-}
-
-func (e *Example) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
-	// ...
-	e.next.ServeHTTP(rw, req)
-}
-```
-
-## Logs
-
-Currently, the only way to send logs to Traefik is to use `os.Stdout.WriteString("...")` or `os.Stderr.WriteString("...")`.
-
-In the future, we will try to provide something better and based on levels.
-
-## Plugins Catalog
-
-Traefik plugins are stored and hosted as public GitHub repositories.
-
-Once a day, the Plugins Catalog online service polls Github to find plugins and add them to its catalog.
-
-### Prerequisites
-
-To be recognized by Plugins Catalog, your repository must meet the following criteria:
-
-- The `traefik-plugin` topic must be set.
-- The `.traefik.yml` manifest must exist, and be filled with valid contents.
-
-If your repository fails to meet either of these prerequisites, Plugins Catalog will not see it.
-
-### Manifest
-
-A manifest is also mandatory, and it should be named `.traefik.yml` and stored at the root of your project.
-
-This YAML file provides Plugins Catalog with information about your plugin, such as a description, a full name, and so on.
-
-Here is an example of a typical `.traefik.yml`file:
-
-```yaml
-# The name of your plugin as displayed in the Plugins Catalog web UI.
-displayName: Name of your plugin
-
-# For now, `middleware` is the only type available.
-type: middleware
-
-# The import path of your plugin.
-import: github.com/username/my-plugin
-
-# A brief description of what your plugin is doing.
-summary: Description of what my plugin is doing
-
-# Medias associated to the plugin (optional)
-iconPath: foo/icon.png
-bannerPath: foo/banner.png
-
-# Configuration data for your plugin.
-# This is mandatory,
-# and Plugins Catalog will try to execute the plugin with the data you provide as part of its startup validity tests.
-testData:
-  Headers:
-    Foo: Bar
-```
-
-Properties include:
-
-- `displayName` (required): The name of your plugin as displayed in the Plugins Catalog web UI.
-- `type` (required): For now, `middleware` is the only type available.
-- `import` (required): The import path of your plugin.
-- `summary` (required): A brief description of what your plugin is doing.
-- `testData` (required): Configuration data for your plugin. This is mandatory, and Plugins Catalog will try to execute the plugin with the data you provide as part of its startup validity tests.
-- `iconPath` (optional): A local path in the repository to the icon of the project.
-- `bannerPath` (optional): A local path in the repository to the image that will be used when you will share your plugin page in social medias.
-
-There should also be a `go.mod` file at the root of your project. Plugins Catalog will use this file to validate the name of the project.
-
-### Tags and Dependencies
-
-Plugins Catalog gets your sources from a Go module proxy, so your plugins need to be versioned with a git tag.
-
-Last but not least, if your plugin middleware has Go package dependencies, you need to vendor them and add them to your GitHub repository.
-
-If something goes wrong with the integration of your plugin, Plugins Catalog will create an issue inside your Github repository and will stop trying to add your repo until you close the issue.
-
-## Troubleshooting
-
-If Plugins Catalog fails to recognize your plugin, you will need to make one or more changes to your GitHub repository.
-
-In order for your plugin to be successfully imported by Plugins Catalog, consult this checklist:
-
-- The `traefik-plugin` topic must be set on your repository.
-- There must be a `.traefik.yml` file at the root of your project describing your plugin, and it must have a valid `testData` property for testing purposes.
-- There must be a valid `go.mod` file at the root of your project.
-- Your plugin must be versioned with a git tag.
-- If you have package dependencies, they must be vendored and added to your GitHub repository.
+Licensed under the Apache License 2.0. See [LICENSE](LICENSE).
