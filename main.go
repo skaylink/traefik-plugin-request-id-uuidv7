@@ -1,5 +1,5 @@
-// Package traefik_plugin_request_id_uuidv7 a Traefik plugin to add request ID to incoming HTTP requests.
-package traefik_plugin_request_id_uuidv7
+// Package traefik_plugin_x_request_id a Traefik plugin to add request ID to incoming HTTP requests.
+package traefik_plugin_x_request_id
 
 import (
 	"context"

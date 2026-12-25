@@ -1,4 +1,4 @@
-package traefik_plugin_request_id_uuidv7
+package traefik_plugin_x_request_id
 
 import (
 	"context"

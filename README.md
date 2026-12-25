@@ -27,7 +27,7 @@ experimental:
   plugins:
     request-id-uuidv7:
       moduleName: github.com/skaylink/traefik-plugin-x-request-id
-      version: v0.2.1
+      version: v0.2.3
 ```
 
 ### Dynamic configuration
