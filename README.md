@@ -1,4 +1,4 @@
-# traefik-plugin-request-id-uuidv7
+# traefik-plugin-x-request-id
 
 A [Traefik](https://traefik.io) middleware plugin that tags every HTTP request with a request ID in [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7) format.
 
@@ -26,7 +26,7 @@ Declare the plugin in the Traefik static configuration:
 experimental:
   plugins:
     request-id-uuidv7:
-      moduleName: github.com/skaylink/traefik-plugin-request-id-uuidv7
+      moduleName: github.com/skaylink/traefik-plugin-x-request-id
       version: v0.2.1
 ```
 
@@ -91,13 +91,13 @@ This only affects HTTP/1.1. HTTP/2 and HTTP/3 always send header names in lowerc
 
 ## Local mode
 
-To test changes without publishing a release, load the plugin from a local directory. Place the source at `./plugins-local/src/github.com/skaylink/traefik-plugin-request-id-uuidv7` relative to Traefik's working directory, then use:
+To test changes without publishing a release, load the plugin from a local directory. Place the source at `./plugins-local/src/github.com/skaylink/traefik-plugin-x-request-id` relative to Traefik's working directory, then use:
 
 ```yaml
 experimental:
   localPlugins:
     request-id-uuidv7:
-      moduleName: github.com/skaylink/traefik-plugin-request-id-uuidv7
+      moduleName: github.com/skaylink/traefik-plugin-x-request-id
 ```
 
 The dynamic configuration is the same as above.

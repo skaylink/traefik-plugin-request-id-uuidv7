@@ -1,7 +1,7 @@
 displayName: X-Request-ID-UUIDV7
 type: middleware
 
-import: github.com/skaylink/traefik-plugin-request-id-uuidv7
+import: github.com/skaylink/traefik-plugin-x-request-id
 
 summary: 'Injects X-Request-ID header with a UUIDv7 value into HTTP requests and responses.'
 

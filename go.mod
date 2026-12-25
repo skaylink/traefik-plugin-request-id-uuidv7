@@ -1,4 +1,4 @@
-module github.com/skaylink/traefik-plugin-request-id-uuidv7
+module github.com/skaylink/traefik-plugin-x-request-id
 
 go 1.19
 
